@@ -1,0 +1,66 @@
+x-glitchtip-env: &glitchtip-env
+  DATABASE_URL: postgres://glitchtip:glitchtip@postgres:5432/glitchtip
+  VALKEY_URL: redis://redis:6379/0
+  SECRET_KEY: trocar_essa_chave
+  GLITCHTIP_DOMAIN: http://localhost:8000
+  DEFAULT_FROM_EMAIL: glitchtip@localhost
+  EMAIL_URL: consolemail://
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: glitchtip-postgres
+    command: -c max_locks_per_transaction=512
+    environment:
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: glitchtip
+      POSTGRES_DB: glitchtip
+    volumes:
+      - pg-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: glitchtip-redis
+    restart: unless-stopped
+
+  web:
+    image: glitchtip/glitchtip:6
+    container_name: glitchtip-web
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *glitchtip-env
+      SERVER_ROLE: web
+    volumes:
+      - uploads:/code/uploads
+    restart: unless-stopped
+
+  worker:
+    image: glitchtip/glitchtip:6
+    container_name: glitchtip-worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      <<: *glitchtip-env
+      SERVER_ROLE: worker
+    volumes:
+      - uploads:/code/uploads
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  uploads:
