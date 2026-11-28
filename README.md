@@ -1,6 +1,6 @@
 # Moderação de Conteúdo e Denúncias em Redes Sociais
 
-Terceiro trabalho de Desenvolvimento de Projeto Web 2 (projeto 15). Usuários denunciam postagens; todas as denúncias da mesma postagem viram **um único caso**; o caso entra numa fila ordenada por um **score de urgência** e passa por uma **máquina de estados** até ser julgado. O julgamento procedente remove a postagem e aplica advertência ou banimento, e o supervisor pode reverter.
+trabalho de Desenvolvimento de Projeto Web 2 (projeto 15). Usuários denunciam postagens; todas as denúncias da mesma postagem viram **um único caso**; o caso entra numa fila ordenada por um **score de urgência** e passa por uma **máquina de estados** até ser julgado. O julgamento procedente remove a postagem e aplica advertência ou banimento, e o supervisor pode reverter.
 
 - Backend: NestJS (TypeScript) + PostgreSQL, organizado em `domain`, `application`, `infrastructure` e `presentation`
 - Tela: HTML/CSS/JS simples em `public/`, servida pelo próprio Nest
