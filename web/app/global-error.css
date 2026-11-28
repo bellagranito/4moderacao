@@ -1,0 +1,41 @@
+.erro-global {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Segoe UI, Arial, sans-serif;
+  background: #1e2a4a;
+  color: #fff;
+}
+
+.erro-global-caixa {
+  max-width: 460px;
+  padding: 30px;
+  text-align: center;
+}
+
+.erro-global-caixa p {
+  line-height: 1.5;
+  color: #d1d5db;
+}
+
+.erro-global-caixa .codigo {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.erro-global-caixa button {
+  margin-top: 12px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 6px;
+  background: #3b82f6;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.erro-global-caixa button:hover {
+  background: #2563eb;
+}
