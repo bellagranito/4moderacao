@@ -20,7 +20,6 @@ INSERT INTO postagens (id, autor_id, conteudo) VALUES
   (5, 8, 'Esse grupo de pessoas não merece viver em nenhum lugar do país.'),
   (6, 1, 'Vendo curso de investimentos, chama no privado que explico tudo.');
 
--- caso 1: três denúncias na postagem 2, ainda na fila
 INSERT INTO casos_moderacao (id, postagem_id, estado, score, prazo_sla, criado_em) VALUES
   (1, 2, 'RECEBIDA', 8, now() + interval '8 hours', now() - interval '20 minutes');
 INSERT INTO denuncias (caso_id, denunciante_id, motivo, descricao, criada_em) VALUES
@@ -30,7 +29,6 @@ INSERT INTO denuncias (caso_id, denunciante_id, motivo, descricao, criada_em) VA
 INSERT INTO historico_estados (id_registro, estado_anterior, novo_estado, autor_id, justificativa, timestamp) VALUES
   (1, NULL, 'RECEBIDA', 1, 'Primeira denúncia da postagem', now() - interval '20 minutes');
 
--- caso 2: uma denúncia grave na postagem 3, já assumida pela Helena
 INSERT INTO casos_moderacao (id, postagem_id, estado, score, prazo_sla, moderador_id, criado_em) VALUES
   (2, 3, 'EM_ANALISE', 8, now() + interval '7 hours', 9, now() - interval '1 hour');
 INSERT INTO denuncias (caso_id, denunciante_id, motivo, descricao, criada_em) VALUES

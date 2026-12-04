@@ -5,7 +5,6 @@ import { JulgarProcedente } from './julgar-procedente';
 import { Reverter } from './reverter';
 import { Transicao } from './transicao';
 
-// uma ação nova é uma classe nova em transicoes/ e uma linha aqui
 export const TRANSICOES: Transicao[] = [
   new Assumir(),
   new Escalonar(),
@@ -13,7 +12,3 @@ export const TRANSICOES: Transicao[] = [
   new JulgarImprocedente(),
   new Reverter(),
 ];
-
-export function buscarTransicao(acao: string): Transicao | undefined {
-  return TRANSICOES.find((t) => t.acao === acao);
-}

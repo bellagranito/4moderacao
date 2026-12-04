@@ -6,6 +6,8 @@ export type Estado =
   | 'IMPROCEDENTE'
   | 'REVERTIDA';
 
+export const ESTADOS: Estado[] = ['RECEBIDA', 'EM_ANALISE', 'ESCALONADA', 'PROCEDENTE', 'IMPROCEDENTE', 'REVERTIDA'];
+
 export const ESTADOS_ABERTOS: Estado[] = ['RECEBIDA', 'EM_ANALISE', 'ESCALONADA'];
 
 export type Perfil = 'usuario' | 'moderador' | 'supervisor' | 'sistema';

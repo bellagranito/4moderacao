@@ -19,7 +19,6 @@ export class Escalonar extends Transicao {
     }
   }
 
-  // ao subir para o supervisor o caso deixa de ocupar a cota do moderador
   async aplicar(): Promise<AlteracaoCaso> {
     return { moderadorId: null };
   }

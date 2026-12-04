@@ -31,7 +31,6 @@ CREATE TABLE casos_moderacao (
     CHECK (estado <> 'EM_ANALISE' OR moderador_id IS NOT NULL)
 );
 
--- só pode existir um caso aberto por postagem (agrupa as denúncias repetidas)
 CREATE UNIQUE INDEX uq_caso_aberto_por_postagem
   ON casos_moderacao (postagem_id)
   WHERE estado IN ('RECEBIDA', 'EM_ANALISE', 'ESCALONADA');
@@ -76,7 +75,6 @@ CREATE TABLE historico_estados (
 
 CREATE INDEX idx_historico_registro ON historico_estados (id_registro, timestamp);
 
--- o histórico é só de inserção: ninguém altera nem apaga
 CREATE FUNCTION bloquear_alteracao_historico() RETURNS trigger AS $$
 BEGIN
   RAISE EXCEPTION 'historico_estados é imutável (% não permitido)', TG_OP;
