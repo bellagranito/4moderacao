@@ -3,14 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import Aviso, { DadosAviso } from '@/components/Aviso';
-import { NOMES_DAS_ACOES } from '@/lib/tipos';
+import { NOMES_DAS_ACOES, TipoPunicao } from '@/lib/tipos';
 import { executarAcao } from '../actions';
 
 export default function AcoesDoCaso({ casoId, acoes }: { casoId: number; acoes: string[] }) {
   const router = useRouter();
   const [acao, setAcao] = useState('');
   const [justificativa, setJustificativa] = useState('');
-  const [punicao, setPunicao] = useState('advertencia');
+  const [punicao, setPunicao] = useState<TipoPunicao>('advertencia');
   const [aviso, setAviso] = useState<DadosAviso>(null);
   const fecharAviso = useCallback(() => setAviso(null), []);
 
@@ -24,12 +24,7 @@ export default function AcoesDoCaso({ casoId, acoes }: { casoId: number; acoes: 
   }
 
   async function confirmar() {
-    const r = await executarAcao(
-      casoId,
-      acao,
-      pedeJustificativa ? justificativa : undefined,
-      pedePunicao ? punicao : undefined,
-    );
+    const r = await executarAcao(casoId, acao, justificativa, punicao);
 
     if ('erro' in r) {
       setAviso({ mensagem: r.erro, tipo: 'erro' });
@@ -63,7 +58,7 @@ export default function AcoesDoCaso({ casoId, acoes }: { casoId: number; acoes: 
               <label className="campo" htmlFor="punicao">
                 Punição
               </label>
-              <select id="punicao" className="campo" value={punicao} onChange={(e) => setPunicao(e.target.value)}>
+              <select id="punicao" className="campo" value={punicao} onChange={(e) => setPunicao(e.target.value as TipoPunicao)}>
                 <option value="advertencia">Advertência</option>
                 <option value="banimento">Banimento (somente supervisor)</option>
               </select>

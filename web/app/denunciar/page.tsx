@@ -1,9 +1,8 @@
-import { chamarApi } from '@/lib/api';
-import { Postagem } from '@/lib/tipos';
+import { listarPostagens } from '@/lib/queries';
 import ListaPostagens from './ListaPostagens';
 
 export default async function DenunciarPage() {
-  const postagens = await chamarApi<Postagem[]>('GET', '/postagens');
+  const postagens = await listarPostagens();
 
   return (
     <section>

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { usuarioAtual } from '@/lib/api';
+import { usuarioAtual } from '@/lib/queries';
 
 export default async function Home() {
   const usuario = await usuarioAtual();

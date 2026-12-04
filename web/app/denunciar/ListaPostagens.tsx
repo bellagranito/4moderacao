@@ -4,19 +4,20 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import Aviso, { DadosAviso } from '@/components/Aviso';
 import Modal from '@/components/Modal';
-import { MOTIVOS, Postagem } from '@/lib/tipos';
-import { registrarDenuncia } from './actions';
+import { PostagemReadDto } from '@/lib/dtos';
+import { MOTIVOS } from '@/lib/tipos';
+import { denunciarPostagem } from './actions';
 
-export default function ListaPostagens({ postagens }: { postagens: Postagem[] }) {
+export default function ListaPostagens({ postagens }: { postagens: PostagemReadDto[] }) {
   const router = useRouter();
-  const [selecionada, setSelecionada] = useState<Postagem | null>(null);
+  const [selecionada, setSelecionada] = useState<PostagemReadDto | null>(null);
   const [motivo, setMotivo] = useState(MOTIVOS[0]);
   const [descricao, setDescricao] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<DadosAviso>(null);
   const fecharAviso = useCallback(() => setAviso(null), []);
 
-  function abrirFormulario(postagem: Postagem) {
+  function abrirFormulario(postagem: PostagemReadDto) {
     setSelecionada(postagem);
     setMotivo(MOTIVOS[0]);
     setDescricao('');
@@ -25,7 +26,7 @@ export default function ListaPostagens({ postagens }: { postagens: Postagem[] })
   async function enviar() {
     if (!selecionada) return;
     setEnviando(true);
-    const r = await registrarDenuncia(selecionada.id, motivo, descricao);
+    const r = await denunciarPostagem(selecionada.id, motivo, descricao);
     setEnviando(false);
 
     if ('erro' in r) {
@@ -44,11 +45,11 @@ export default function ListaPostagens({ postagens }: { postagens: Postagem[] })
       {postagens.map((p) => (
         <div key={p.id} className={p.removida ? 'cartao removida' : 'cartao'}>
           <div>
-            <strong>{p.autorNome}</strong> <small>postagem #{p.id}</small>
+            <strong>{p.autor}</strong> <small>postagem #{p.id}</small>
             <p>{p.conteudo}</p>
             {p.removida && <small>Postagem removida pela moderação</small>}
           </div>
-          {!p.removida && (
+          {p.podeDenunciar && (
             <button className="btn perigo pequeno" onClick={() => abrirFormulario(p)}>
               Denunciar
             </button>

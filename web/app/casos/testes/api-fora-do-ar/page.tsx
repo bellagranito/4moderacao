@@ -1,8 +1,8 @@
-import { CasoDaFila } from '@/lib/tipos';
+import { CasoResumoReadDto } from '@/lib/dtos';
 
 const API_FORA_DO_AR = 'http://localhost:3999';
 
-async function buscarCasos(): Promise<CasoDaFila[]> {
+async function buscarCasos(): Promise<CasoResumoReadDto[]> {
   try {
     const resposta = await fetch(API_FORA_DO_AR + '/casos', { cache: 'no-store' });
     return resposta.json();
