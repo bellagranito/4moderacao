@@ -10,8 +10,6 @@ export interface RegraUrgencia {
   pontuar(entrada: EntradaUrgencia): number;
 }
 
-// 2 pontos por denúncia, mas com teto: uma enxurrada de denúncias não
-// deixa um caso passar na frente de todos os outros para sempre
 export class RegraPorVolume implements RegraUrgencia {
   readonly nome = 'volume de denúncias';
   private static readonly PONTOS_POR_DENUNCIA = 2;
@@ -58,7 +56,6 @@ export class CalculadoraUrgencia {
   }
 }
 
-// para criar uma regra nova basta escrever a classe e colocar nesta lista
 export const calculadoraPadrao = new CalculadoraUrgencia([
   new RegraPorVolume(),
   new RegraPorGravidade(),

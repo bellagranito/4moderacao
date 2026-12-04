@@ -17,7 +17,6 @@ export function calcularPrazo(inicio: Date, score: number): Date {
   return new Date(inicio.getTime() + horas * 60 * 60 * 1000);
 }
 
-// quando o score sobe o prazo só pode encurtar, nunca ganhar tempo
 export function prazoAtualizado(prazoAtual: Date, inicio: Date, novoScore: number): Date {
   const novo = calcularPrazo(inicio, novoScore);
   return novo.getTime() < prazoAtual.getTime() ? novo : prazoAtual;

@@ -1,5 +1,3 @@
-// Teste de ponta a ponta contra a API rodando (npm run start:dev).
-// Antes de rodar: npm run db:reset  (o teste usa dados do seed e muda o banco)
 const { Client } = require('pg');
 
 const URL = process.env.API_URL || 'http://localhost:3000';
@@ -39,20 +37,21 @@ async function main() {
     ),
   );
   conferir('todas retornaram 201', denuncias.every((d) => d.status === 201), denuncias.map((d) => d.status));
-  const ids = new Set(denuncias.map((d) => d.json && d.json.casoId));
+  const ids = new Set(denuncias.map((d) => d.json && d.json.id));
   conferir('todas caíram em um único caso', ids.size === 1, [...ids]);
-  const casoId = denuncias[0].json.casoId;
-  conferir('apenas uma criou o caso', denuncias.filter((d) => d.json.novoCaso).length === 1);
+  const casoId = denuncias[0].json.id;
+  conferir('o command devolve só o id do caso', Object.keys(denuncias[0].json).join() === 'id', denuncias[0].json);
   const detalhe = await chamar(HELENA, 'GET', `/casos/${casoId}`);
+  conferir('apenas uma criou o caso', detalhe.json.historico.filter((h) => h.para === 'RECEBIDA').length === 1);
   conferir('o caso tem 6 denúncias', detalhe.json.denuncias.length === 6, detalhe.json.denuncias.length);
-  conferir('score com teto de volume (12 + 6 = 18, faixa ALTA)', detalhe.json.caso.score === 18 && detalhe.json.caso.faixa === 'ALTA', detalhe.json.caso);
+  conferir('score com teto de volume (12 + 6 = 18, faixa ALTA)', detalhe.json.score === 18 && detalhe.json.faixaUrgencia === 'ALTA', detalhe.json);
   const repetida = await chamar(1, 'POST', '/denuncias', { postagemId: 5, motivo: 'SPAM' });
   conferir('denúncia repetida do mesmo usuário é recusada (422)', repetida.status === 422, repetida);
 
   console.log('2) Helena e Igor assumem o mesmo caso no mesmo instante');
   const assumir = await Promise.all([
-    chamar(HELENA, 'POST', `/casos/${casoId}/acoes/assumir`, {}),
-    chamar(IGOR, 'POST', `/casos/${casoId}/acoes/assumir`, {}),
+    chamar(HELENA, 'POST', `/casos/${casoId}/assumir`, {}),
+    chamar(IGOR, 'POST', `/casos/${casoId}/assumir`, {}),
   ]);
   const status = assumir.map((a) => a.status).sort();
   conferir('um recebeu 200 e o outro 422', status[0] === 200 && status[1] === 422, status);
@@ -60,51 +59,51 @@ async function main() {
   const outro = responsavel === HELENA ? IGOR : HELENA;
 
   console.log('3) usuário comum tenta julgar o caso');
-  const comum = await chamar(1, 'POST', `/casos/${casoId}/acoes/julgar-improcedente`, { justificativa: 'quero julgar esse caso' });
+  const comum = await chamar(1, 'POST', `/casos/${casoId}/julgar-improcedente`, { justificativa: 'quero julgar esse caso' });
   conferir('recebe 403', comum.status === 403, comum);
 
   console.log('4) julgamento com justificativa curta');
-  const curta = await chamar(responsavel, 'POST', `/casos/${casoId}/acoes/julgar-improcedente`, { justificativa: 'não é' });
+  const curta = await chamar(responsavel, 'POST', `/casos/${casoId}/julgar-improcedente`, { justificativa: 'não é' });
   conferir('guarda de justificativa bloqueia (422)', curta.status === 422, curta);
 
   console.log('5) reverter um caso que ainda está EM_ANALISE');
-  const reverterCedo = await chamar(SOFIA, 'POST', `/casos/${casoId}/acoes/reverter`, { justificativa: 'tentativa de reverter cedo' });
+  const reverterCedo = await chamar(SOFIA, 'POST', `/casos/${casoId}/reverter`, { justificativa: 'tentativa de reverter cedo' });
   conferir('transição inválida (422 ou 403)', reverterCedo.status === 422 || reverterCedo.status === 403, reverterCedo);
 
   console.log('6) moderador que não é o responsável tenta julgar');
-  const intruso = await chamar(outro, 'POST', `/casos/${casoId}/acoes/julgar-procedente`, { justificativa: 'não sou o responsável', punicao: 'advertencia' });
+  const intruso = await chamar(outro, 'POST', `/casos/${casoId}/julgar-procedente`, { justificativa: 'não sou o responsável', punicao: 'advertencia' });
   conferir('recebe 422 (guarda de responsável)', intruso.status === 422, intruso);
 
   console.log('7) moderador tenta banir');
-  const banir = await chamar(responsavel, 'POST', `/casos/${casoId}/acoes/julgar-procedente`, { justificativa: 'conteúdo de ódio evidente', punicao: 'banimento' });
+  const banir = await chamar(responsavel, 'POST', `/casos/${casoId}/julgar-procedente`, { justificativa: 'conteúdo de ódio evidente', punicao: 'banimento' });
   conferir('recebe 403 (só supervisor bane)', banir.status === 403, banir);
 
   console.log('8) moderador julga procedente com advertência');
-  const julgar = await chamar(responsavel, 'POST', `/casos/${casoId}/acoes/julgar-procedente`, { justificativa: 'conteúdo de ódio evidente', punicao: 'advertencia' });
-  conferir('200 e estado PROCEDENTE', julgar.status === 200 && julgar.json.novoEstado === 'PROCEDENTE', julgar);
+  const julgar = await chamar(responsavel, 'POST', `/casos/${casoId}/julgar-procedente`, { justificativa: 'conteúdo de ódio evidente', punicao: 'advertencia' });
   const posJulgamento = await chamar(responsavel, 'GET', `/casos/${casoId}`);
-  conferir('postagem removida e punição ativa', posJulgamento.json.postagem.removida === true && posJulgamento.json.punicoes[0].ativa === true);
+  conferir('200 e estado PROCEDENTE', julgar.status === 200 && posJulgamento.json.estado === 'PROCEDENTE', julgar);
+  conferir('postagem removida e punição ativa', posJulgamento.json.postagemRemovida === true && posJulgamento.json.punicoes[0].situacao === 'ativa');
   const denunciarRemovida = await chamar(7, 'POST', '/denuncias', { postagemId: 5, motivo: 'SPAM' });
   conferir('postagem removida não recebe novas denúncias (422)', denunciarRemovida.status === 422, denunciarRemovida);
 
   console.log('9) supervisor reverte o julgamento (rollback parcial)');
-  const reverter = await chamar(SOFIA, 'POST', `/casos/${casoId}/acoes/reverter`, { justificativa: 'revisão: foi exagero' });
-  conferir('200 e estado REVERTIDA', reverter.status === 200 && reverter.json.novoEstado === 'REVERTIDA', reverter);
+  const reverter = await chamar(SOFIA, 'POST', `/casos/${casoId}/reverter`, { justificativa: 'revisão: foi exagero' });
   const posReversao = await chamar(SOFIA, 'GET', `/casos/${casoId}`);
-  conferir('postagem restaurada e punição revogada', posReversao.json.postagem.removida === false && posReversao.json.punicoes[0].ativa === false);
-  conferir('histórico com 4 registros (RECEBIDA, EM_ANALISE, PROCEDENTE, REVERTIDA)', posReversao.json.historico.length === 4, posReversao.json.historico.map((h) => h.novoEstado));
+  conferir('200 e estado REVERTIDA', reverter.status === 200 && posReversao.json.estado === 'REVERTIDA', reverter);
+  conferir('postagem restaurada e punição revogada', posReversao.json.postagemRemovida === false && posReversao.json.punicoes[0].situacao === 'revogada');
+  conferir('histórico com 4 registros (RECEBIDA, EM_ANALISE, PROCEDENTE, REVERTIDA)', posReversao.json.historico.length === 4, posReversao.json.historico.map((h) => h.para));
 
   console.log('10) SLA vencido escalona o caso 1 automaticamente');
   const banco = new Client({ connectionString: DB });
   await banco.connect();
   await banco.query("UPDATE casos_moderacao SET prazo_sla = now() - interval '1 minute' WHERE id = 1");
   const sla = await chamar(SOFIA, 'POST', '/sla/executar');
-  conferir('caso 1 foi escalonado', sla.status === 200 && sla.json.escalonados.includes(1), sla);
+  conferir('caso 1 foi escalonado', sla.status === 200 && sla.json.ids.includes(1), sla);
   const escalonado = await chamar(SOFIA, 'GET', '/casos/1');
-  conferir('estado ESCALONADA e sem moderador', escalonado.json.caso.estado === 'ESCALONADA' && escalonado.json.caso.moderadorId === null);
-  const helenaEscalonado = await chamar(HELENA, 'POST', '/casos/1/acoes/julgar-improcedente', { justificativa: 'tentando julgar escalonado' });
+  conferir('estado ESCALONADA e sem moderador', escalonado.json.estado === 'ESCALONADA' && escalonado.json.moderador === null);
+  const helenaEscalonado = await chamar(HELENA, 'POST', '/casos/1/julgar-improcedente', { justificativa: 'tentando julgar escalonado' });
   conferir('moderador não julga caso escalonado (403)', helenaEscalonado.status === 403, helenaEscalonado);
-  const supervisorJulga = await chamar(SOFIA, 'POST', '/casos/1/acoes/julgar-improcedente', { justificativa: 'denúncia sem fundamento' });
+  const supervisorJulga = await chamar(SOFIA, 'POST', '/casos/1/julgar-improcedente', { justificativa: 'denúncia sem fundamento' });
   conferir('supervisor julga o caso escalonado (200)', supervisorJulga.status === 200, supervisorJulga);
 
   console.log('11) limite de 3 casos em análise por moderador, com cliques simultâneos');
@@ -112,9 +111,9 @@ async function main() {
   const casos = [];
   for (const postagemId of postagens) {
     const r = await chamar(7, 'POST', '/denuncias', { postagemId, motivo: 'SPAM' });
-    casos.push(r.json.casoId);
+    casos.push(r.json.id);
   }
-  const tentativas = await Promise.all(casos.map((id) => chamar(IGOR, 'POST', `/casos/${id}/acoes/assumir`, {})));
+  const tentativas = await Promise.all(casos.map((id) => chamar(IGOR, 'POST', `/casos/${id}/assumir`, {})));
   const aceitas = tentativas.filter((t) => t.status === 200).length;
   conferir('exatamente 3 aceitas e 1 recusada (422)', aceitas === 3 && tentativas.filter((t) => t.status === 422).length === 1, tentativas.map((t) => t.status));
   const emAnalise = await banco.query("SELECT count(*)::int AS n FROM casos_moderacao WHERE moderador_id = $1 AND estado = 'EM_ANALISE'", [IGOR]);

@@ -1,14 +1,11 @@
 import { NestFactory } from '@nestjs/core';
-import { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'path';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.useStaticAssets(join(__dirname, '..', 'public'));
+  const app = await NestFactory.create(AppModule);
 
   const porta = process.env.PORT ?? 3000;
   await app.listen(porta);
-  console.log(`Moderação rodando em http://localhost:${porta}`);
+  console.log(`API de moderação rodando em http://localhost:${porta}`);
 }
 bootstrap();

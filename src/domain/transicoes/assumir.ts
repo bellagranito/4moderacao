@@ -17,7 +17,6 @@ export class Assumir extends Transicao {
       throw new ErroDominio('REGRA_NEGOCIO', 'Ninguém pode analisar um caso sobre a própria postagem.');
     }
 
-    // a trava evita que dois cliques simultâneos do mesmo moderador passem do limite
     await portas.travarLimiteDeAnalise(ctx.ator.id);
     const emAnalise = await portas.contarCasosEmAnalise(ctx.ator.id);
     if (emAnalise >= LIMITE_CASOS_EM_ANALISE) {

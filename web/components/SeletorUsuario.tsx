@@ -3,9 +3,9 @@
 import * as Sentry from '@sentry/nextjs';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { Usuario } from '@/lib/tipos';
+import { UsuarioReadDto } from '@/lib/dtos';
 
-export default function SeletorUsuario({ usuarios, atual }: { usuarios: Usuario[]; atual: Usuario }) {
+export default function SeletorUsuario({ usuarios, atual }: { usuarios: UsuarioReadDto[]; atual: UsuarioReadDto }) {
   const router = useRouter();
 
   useEffect(() => {

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Abas from '@/components/Abas';
 import SeletorUsuario from '@/components/SeletorUsuario';
-import { buscarUsuarios, idDoUsuarioLogado } from '@/lib/api';
+import { idDoUsuarioLogado } from '@/lib/api';
+import { listarUsuarios } from '@/lib/queries';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     throw new Error('Erro no layout principal: sessão do moderador não carregou');
   }
 
-  const usuarios = await buscarUsuarios();
+  const usuarios = await listarUsuarios();
   const id = Number(await idDoUsuarioLogado());
   const atual = usuarios.find((u) => u.id === id) ?? usuarios[0];
 

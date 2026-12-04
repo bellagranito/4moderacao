@@ -2,9 +2,8 @@
 
 trabalho de Desenvolvimento de Projeto Web 2 (projeto 15). Usuários denunciam postagens; todas as denúncias da mesma postagem viram **um único caso**; o caso entra numa fila ordenada por um **score de urgência** e passa por uma **máquina de estados** até ser julgado. O julgamento procedente remove a postagem e aplica advertência ou banimento, e o supervisor pode reverter.
 
-- Backend: NestJS (TypeScript) + PostgreSQL, organizado em `domain`, `application`, `infrastructure` e `presentation`
-- Tela: HTML/CSS/JS simples em `public/`, servida pelo próprio Nest
-- Tela em Next.js (quarto trabalho): pasta `web/`, com tratamento de erros e monitoramento no GlitchTip (ver [Quarto trabalho](#quarto-trabalho-tratamento-de-erros-e-glitchtip))
+- Backend: NestJS (TypeScript) + PostgreSQL. As regras ficam em `domain`, e o módulo principal (`modules/moderacao`) segue CQRS, com Commands e Queries separados (ver [Quinto trabalho](#quinto-trabalho-cqrs))
+- Tela: Next.js (App Router) na pasta `web/`, com tratamento de erros e monitoramento no GlitchTip (ver [Quarto trabalho](#quarto-trabalho-tratamento-de-erros-e-glitchtip))
 
 ## Como subir o ambiente
 
@@ -26,7 +25,7 @@ npm run db:reset
 npm run start:dev
 ```
 
-Abra `http://localhost:3000`. No topo da tela escolha o usuário (não há senha: o login é simulado pelo header `x-usuario-id`).
+A API sobe em `http://localhost:3000`. A tela fica na pasta `web/` e roda em `http://localhost:3001` (passo a passo no [Quarto trabalho](#quarto-trabalho-tratamento-de-erros-e-glitchtip)). No topo da tela escolha o usuário (não há senha: o login é simulado pelo header `x-usuario-id`).
 
 `npm run db:reset` recria as tabelas e os dados de exemplo a qualquer momento.
 
@@ -52,7 +51,7 @@ O script exercita: seis denúncias simultâneas na mesma postagem (um caso só),
 
 ## Máquina de estados
 
-O estado do caso **só muda por ações**: não existe rota `PUT`/`PATCH` para o estado. A única rota que muda é `POST /casos/:id/acoes/:acao`, e o banco ainda tem um `CHECK` com os seis estados válidos.
+O estado do caso **só muda por ações**: não existe rota `PUT`/`PATCH` para o estado. Cada ação tem a sua rota e o seu Command (`POST /casos/:id/assumir`, `/escalonar`, `/julgar-procedente`, `/julgar-improcedente` e `/reverter`), e o banco ainda tem um `CHECK` com os seis estados válidos.
 
 ```mermaid
 stateDiagram-v2
@@ -182,22 +181,21 @@ Restrições principais: `UNIQUE (caso_id, denunciante_id)` em denúncias, `CHEC
 
 ## Princípios SOLID
 
-- **SRP:** cada transição cuida das próprias guardas e efeitos (`domain/transicoes/`); o `CasoService` cuida só do motor (travar, validar, aplicar, gravar histórico) e da transação; o `Repositorio` cuida só do SQL.
-- **OCP:** uma ação nova é uma classe nova em `domain/transicoes/` e uma linha em `transicoes/index.ts`, sem mexer no motor. O mesmo vale para o score: uma `RegraUrgencia` nova entra na lista da `calculadoraPadrao`.
+- **SRP:** cada transição cuida das próprias guardas e efeitos (`domain/transicoes/`); cada handler cuida de uma única intenção; o `executarTransicao` cuida só do motor (travar, validar, aplicar, gravar histórico) e da transação; o `RepositorioEscrita` cuida só do SQL de escrita, e as queries têm o próprio SQL de leitura.
+- **OCP:** uma ação nova é uma classe nova em `domain/transicoes/`, uma linha em `transicoes/index.ts` e um Command com o seu handler, sem mexer no motor nem nos outros handlers. O mesmo vale para o score: uma `RegraUrgencia` nova entra na lista da `calculadoraPadrao`.
 - **LSP:** toda transição estende `Transicao` e é usada pelo motor exatamente do mesmo jeito (`validar` e `aplicar`); as guardas lançam `ErroDominio` em vez de devolver booleanos, então nenhuma subclasse muda o contrato da base.
 
-O domínio depende só da interface `PortasTransicao` (`domain/portas.ts`), que o `Repositorio` implementa; por isso as regras não conhecem o PostgreSQL.
+O domínio depende só da interface `PortasTransicao` (`domain/portas.ts`), que o `RepositorioEscrita` implementa; por isso as regras não conhecem o PostgreSQL.
 
 ## Estrutura
 
 ```
 src/
-  domain/           tipos, erros, urgência, SLA, portas e transicoes/
-  application/      CasoService (motor), DenunciaService, SlaService
-  infrastructure/   banco (pool e transação), repositório (SQL), schema.sql, seed.sql
-  presentation/     controllers, AuthGuard e FiltroDeErros
-public/             tela em HTML/CSS/JS
-scripts/            db-reset.js e teste-concorrencia.js
+  domain/              tipos, erros, urgência, SLA, portas e transicoes/
+  modules/moderacao/   módulo principal em CQRS: commands/, queries/, dtos/ e controllers/
+  infrastructure/      banco (pool e transação), repositório de escrita, schema.sql, seed.sql
+  common/              AuthGuard e FiltroDeErros
+scripts/               db-reset.js e teste-concorrencia.js
 web/                tela em Next.js (App Router) com error.tsx, global-error.tsx e Sentry
 infra/              docker-compose.yml do GlitchTip
 docs/               prints das evidências do quarto trabalho
@@ -205,15 +203,19 @@ docs/               prints das evidências do quarto trabalho
 
 ## Endpoints
 
-| Método | Rota | Quem |
-| --- | --- | --- |
-| GET | `/usuarios` | público (usado pela tela de login) |
-| GET | `/postagens` | qualquer usuário logado |
-| POST | `/denuncias` | qualquer usuário, menos o `sistema` |
-| GET | `/casos?estado=` | moderador, supervisor, sistema |
-| GET | `/casos/:id` | moderador, supervisor, sistema (inclui denúncias, histórico e ações permitidas) |
-| POST | `/casos/:id/acoes/:acao` | conforme a matriz de permissões |
-| POST | `/sla/executar` | supervisor, sistema |
+| Método | Rota | Tipo | Devolve | Quem |
+| --- | --- | --- | --- | --- |
+| GET | `/usuarios` | Query | `UsuarioReadDto[]` | público (usado pela tela de login) |
+| GET | `/postagens` | Query | `PostagemReadDto[]` | qualquer usuário logado |
+| GET | `/casos?estado=` | Query | `CasoResumoReadDto[]` | moderador, supervisor, sistema |
+| GET | `/casos/:id` | Query | `CasoDetalheReadDto` | moderador, supervisor, sistema |
+| POST | `/denuncias` | Command | `{ id }` do caso | qualquer usuário, menos o `sistema` |
+| POST | `/casos/:id/assumir` | Command | `{ id }` | moderador, supervisor |
+| POST | `/casos/:id/escalonar` | Command | `{ id }` | conforme a matriz de permissões |
+| POST | `/casos/:id/julgar-procedente` | Command | `{ id }` | conforme a matriz de permissões |
+| POST | `/casos/:id/julgar-improcedente` | Command | `{ id }` | conforme a matriz de permissões |
+| POST | `/casos/:id/reverter` | Command | `{ id }` | supervisor |
+| POST | `/sla/executar` | Command | `{ ids }` dos casos escalonados | supervisor, sistema |
 
 Todas, exceto `/usuarios`, exigem o header `x-usuario-id`.
 
@@ -323,3 +325,79 @@ Os prints estão na pasta `docs/`:
 - `02-error-tsx-formulario.png`: `error.tsx` no erro do formulário (teste 1)
 - `03-error-tsx-api-fora-do-ar.png`: `error.tsx` no erro do Server Component (teste 2)
 - `04-global-error.png`: `global-error.tsx` (teste 4)
+
+## Quinto trabalho: CQRS
+
+O módulo principal (moderação de casos) foi refatorado para CQRS com o `@nestjs/cqrs`. Os antigos services genéricos (`CasoService`, `DenunciaService` e `SlaService`), que misturavam leitura e escrita, foram apagados. A tela antiga em `public/` também foi removida, porque usava os contratos antigos. Hoje a única tela é a do Next.js.
+
+### Como o módulo foi dividido
+
+```
+src/modules/moderacao/
+├── commands/      um Command (contrato de entrada) e um handler (regra + mutação) por intenção
+├── queries/       uma Query (parâmetros) e um handler (consulta, sem efeito colateral) por tela
+├── dtos/          modelos de leitura (Read Models) devolvidos pelas queries
+├── controllers/   recebem o HTTP e só despacham para o CommandBus ou o QueryBus
+├── agendador-sla.ts
+└── moderacao.module.ts
+```
+
+**Commands (escrita).** O nome diz a intenção de negócio, e cada um devolve só o `id` do caso afetado:
+
+| Command | O que faz |
+| --- | --- |
+| `RegistrarDenunciaCommand` | registra a denúncia e abre ou agrupa o caso da postagem |
+| `AssumirCasoCommand` | o moderador assume o caso |
+| `EscalonarCasoCommand` | sobe o caso para o supervisor |
+| `JulgarCasoProcedenteCommand` | remove a postagem e aplica advertência ou banimento |
+| `JulgarCasoImprocedenteCommand` | encerra o caso sem punição |
+| `ReverterJulgamentoCommand` | desfaz o julgamento (restaura a postagem e revoga punições) |
+| `EscalonarCasosVencidosCommand` | escalona os casos com SLA vencido (devolve a lista de ids) |
+
+Os handlers das ações usam as transições do domínio (`domain/transicoes/`) pelo `executarTransicao`. Ele trava o caso, confere a matriz de permissões, roda as guardas, aplica a mudança e grava o histórico, tudo na mesma transação. Só os commands usam o `RepositorioEscrita`.
+
+**Queries (leitura).** Não alteram nada e não rodam regras de escrita. Cada uma tem o próprio SQL e devolve um DTO já no formato da tela:
+
+| Query | Read Model | O que já vem pronto para a tela |
+| --- | --- | --- |
+| `ListarCasosResumoQuery` | `CasoResumoReadDto` | faixa de urgência, prazo restante em texto, `slaVencido`, trecho da postagem, nomes e total de denúncias |
+| `BuscarCasoPorIdQuery` | `CasoDetalheReadDto` | dados do caso e da postagem achatados, datas formatadas, punições como `ativa`/`revogada` e ações permitidas para quem está vendo |
+| `ListarPostagensQuery` | `PostagemReadDto` | nome do autor e `podeDenunciar` (falso para a própria postagem ou postagem removida) |
+| `ListarUsuariosQuery` | `UsuarioReadDto` | lista para a tela de login |
+| `BuscarUsuarioPorIdQuery` | `UsuarioReadDto` | usada pelo `AuthGuard` para identificar quem fez a requisição |
+
+**No Next.js**, os contratos também ficam separados: `web/lib/queries.ts` só faz `GET` e devolve os tipos de `web/lib/dtos.ts`, e `web/lib/commands.ts` só faz `POST` e recebe o `id`. Depois de um command, a tela busca o estado novo com uma query, como na mensagem "Caso #2 agora está IMPROCEDENTE.".
+
+### Fluxo de um Command e de uma Query
+
+```mermaid
+flowchart LR
+    subgraph Escrita
+        A[Tela Next.js<br/>Server Action] -->|POST /casos/:id/julgar-procedente| B[CasosController]
+        B -->|JulgarCasoProcedenteCommand| C[CommandBus]
+        C --> D[JulgarCasoProcedenteHandler]
+        D --> E[executarTransicao<br/>trava, permissões, guardas]
+        E --> F[(PostgreSQL<br/>transação)]
+        D -->|"{ id }"| A
+    end
+
+    subgraph Leitura
+        G[Tela Next.js<br/>Server Component] -->|GET /casos/:id| H[CasosController]
+        H -->|BuscarCasoPorIdQuery| I[QueryBus]
+        I --> J[BuscarCasoPorIdHandler]
+        J -->|SELECT| K[(PostgreSQL)]
+        J -->|CasoDetalheReadDto| G
+    end
+```
+
+### Como testar
+
+Com o banco e a API rodando:
+
+```
+npm run db:reset
+npm run teste:concorrencia
+```
+
+O teste foi atualizado para os contratos novos: confere que o command devolve só o `id` e lê o resultado de cada ação pelas queries.
+

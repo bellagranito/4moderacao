@@ -1,15 +1,10 @@
 import Link from 'next/link';
-import { chamarApi } from '@/lib/api';
-import { dataHora } from '@/lib/formatar';
-import { DetalheDoCaso } from '@/lib/tipos';
+import { buscarCasoPorId } from '@/lib/queries';
 import AcoesDoCaso from './AcoesDoCaso';
 
 export default async function CasoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { caso, postagem, denuncias, historico, punicoes, acoesPermitidas } = await chamarApi<DetalheDoCaso>(
-    'GET',
-    '/casos/' + id,
-  );
+  const caso = await buscarCasoPorId(id);
 
   return (
     <section className="detalhe">
@@ -17,37 +12,39 @@ export default async function CasoPage({ params }: { params: Promise<{ id: strin
 
       <h3>
         Caso #{caso.id} <span className={'tag estado-' + caso.estado}>{caso.estado}</span>{' '}
-        <span className={'tag faixa-' + caso.faixa}>
-          {caso.faixa} - {caso.score} pts
+        <span className={'tag faixa-' + caso.faixaUrgencia}>
+          {caso.faixaUrgencia} - {caso.score} pts
         </span>
       </h3>
       <div className="citacao">
-        {postagem.conteudo}
+        {caso.conteudoPostagem}
         <br />
         <small>
-          de {postagem.autorNome}
-          {postagem.removida ? ' - POSTAGEM REMOVIDA' : ''}
+          de {caso.autorPostagem}
+          {caso.postagemRemovida ? ' - POSTAGEM REMOVIDA' : ''}
         </small>
       </div>
-      <small>Prazo de SLA: {dataHora(caso.prazoSla)}</small>
+      <small>
+        Prazo de SLA: {caso.prazoSla} | Moderador: {caso.moderador ?? '-'}
+      </small>
 
-      <h3>Denúncias ({denuncias.length})</h3>
+      <h3>Denúncias ({caso.denuncias.length})</h3>
       <ul className="lista">
-        {denuncias.map((d) => (
+        {caso.denuncias.map((d) => (
           <li key={d.id}>
-            <strong>{d.denuncianteNome}</strong> - {d.motivo}
+            <strong>{d.denunciante}</strong> - {d.motivo}
             {d.descricao ? ': ' + d.descricao : ''}
           </li>
         ))}
       </ul>
 
-      {punicoes.length > 0 && (
+      {caso.punicoes.length > 0 && (
         <>
           <h3>Punições</h3>
           <ul className="lista">
-            {punicoes.map((p) => (
+            {caso.punicoes.map((p) => (
               <li key={p.id}>
-                {p.tipo} - {p.ativa ? 'ativa' : 'revogada'}
+                {p.tipo} - {p.situacao}
               </li>
             ))}
           </ul>
@@ -56,17 +53,16 @@ export default async function CasoPage({ params }: { params: Promise<{ id: strin
 
       <h3>Histórico</h3>
       <ul className="lista">
-        {historico.map((h) => (
+        {caso.historico.map((h) => (
           <li key={h.id}>
-            {dataHora(h.timestamp)} - {h.estadoAnterior ?? 'início'} &rarr; <strong>{h.novoEstado}</strong> por{' '}
-            {h.autorNome}
+            {h.quando} - {h.de} &rarr; <strong>{h.para}</strong> por {h.autor}
             <br />
             <small>{h.justificativa}</small>
           </li>
         ))}
       </ul>
 
-      <AcoesDoCaso casoId={caso.id} acoes={acoesPermitidas} />
+      <AcoesDoCaso casoId={caso.id} acoes={caso.acoesPermitidas} />
     </section>
   );
 }

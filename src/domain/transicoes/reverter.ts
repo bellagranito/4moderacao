@@ -26,7 +26,6 @@ export class Reverter extends Transicao {
     }
   }
 
-  // desfaz tudo o que o julgamento procedente tinha feito
   async aplicar(ctx: ContextoTransicao, portas: PortasTransicao): Promise<AlteracaoCaso> {
     await portas.revogarPunicoesDoCaso(ctx.caso.id);
     await portas.restaurarPostagem(ctx.caso.postagemId);

@@ -1,20 +1,21 @@
-import { Injectable } from '@nestjs/common';
-import { ErroDominio } from '../domain/erros';
-import { MOTIVOS, Motivo, Usuario } from '../domain/tipos';
-import { calcularPrazo, prazoAtualizado } from '../domain/sla';
-import { calculadoraPadrao } from '../domain/urgencia';
-import { Banco } from '../infrastructure/banco';
+import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
+import { ErroDominio } from '../../../domain/erros';
+import { calcularPrazo, prazoAtualizado } from '../../../domain/sla';
+import { MOTIVOS, Motivo } from '../../../domain/tipos';
+import { calculadoraPadrao } from '../../../domain/urgencia';
+import { Banco } from '../../../infrastructure/banco';
+import { RegistrarDenunciaCommand } from './registrar-denuncia.command';
 
 export const LIMITE_DENUNCIAS_POR_HORA = 10;
 
-@Injectable()
-export class DenunciaService {
+@CommandHandler(RegistrarDenunciaCommand)
+export class RegistrarDenunciaHandler implements ICommandHandler<RegistrarDenunciaCommand> {
   constructor(private readonly banco: Banco) {}
 
-  async registrar(denunciante: Usuario, dados: any) {
-    const postagemId = Number(dados?.postagemId);
-    const motivo = dados?.motivo as Motivo;
-    const descricao = typeof dados?.descricao === 'string' ? dados.descricao.trim() || null : null;
+  async execute(command: RegistrarDenunciaCommand): Promise<number> {
+    const { denunciante, postagemId } = command;
+    const motivo = command.motivo as Motivo;
+    const descricao = command.descricao?.trim() || null;
 
     if (!Number.isInteger(postagemId) || postagemId <= 0) {
       throw new ErroDominio('DADOS_INVALIDOS', 'Informe a postagem denunciada.');
@@ -37,7 +38,6 @@ export class DenunciaService {
         throw new ErroDominio('REGRA_NEGOCIO', 'Você não pode denunciar a própria postagem.');
       }
 
-      // limite por pessoa: a trava impede que várias requisições simultâneas furem o limite
       await repo.travarLimiteDeDenuncias(denunciante.id);
       if ((await repo.contarDenunciasNaUltimaHora(denunciante.id)) >= LIMITE_DENUNCIAS_POR_HORA) {
         throw new ErroDominio(
@@ -46,7 +46,6 @@ export class DenunciaService {
         );
       }
 
-      // todas as denúncias da mesma postagem caem no mesmo caso
       const agora = new Date();
       const novoCasoId = await repo.abrirCaso(postagem.id, calcularPrazo(agora, 0));
       const caso = await repo.travarCasoAbertoDaPostagem(postagem.id);
@@ -74,16 +73,9 @@ export class DenunciaService {
         denuncias,
         punicoesAtivasDoAutor: await repo.contarPunicoesAtivas(postagem.autorId),
       });
-      const prazo = prazoAtualizado(caso.prazoSla, caso.criadoEm, score);
-      await repo.atualizarScoreEPrazo(caso.id, score, prazo);
+      await repo.atualizarScoreEPrazo(caso.id, score, prazoAtualizado(caso.prazoSla, caso.criadoEm, score));
 
-      return {
-        casoId: caso.id,
-        novoCaso: novoCasoId !== null,
-        totalDenuncias: denuncias.length,
-        score,
-        prazoSla: prazo,
-      };
+      return caso.id;
     });
   }
 }

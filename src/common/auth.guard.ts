@@ -1,8 +1,9 @@
 import { CanActivate, ExecutionContext, Injectable, SetMetadata, createParamDecorator } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { QueryBus } from '@nestjs/cqrs';
 import { ErroDominio } from '../domain/erros';
 import { Usuario } from '../domain/tipos';
-import { Banco } from '../infrastructure/banco';
+import { BuscarUsuarioPorIdQuery } from '../modules/moderacao/queries/buscar-usuario-por-id.query';
 
 export const Publico = () => SetMetadata('publico', true);
 
@@ -13,7 +14,7 @@ export const UsuarioLogado = createParamDecorator((_dado: unknown, contexto: Exe
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    private readonly banco: Banco,
+    private readonly queryBus: QueryBus,
     private readonly reflector: Reflector,
   ) {}
 
@@ -27,7 +28,7 @@ export class AuthGuard implements CanActivate {
       throw new ErroDominio('NAO_AUTENTICADO', 'Informe o usuário no header x-usuario-id.');
     }
 
-    const usuario = await this.banco.repositorio().buscarUsuario(id);
+    const usuario = await this.queryBus.execute(new BuscarUsuarioPorIdQuery(id));
     if (!usuario) throw new ErroDominio('NAO_AUTENTICADO', 'Usuário não encontrado.');
 
     requisicao.usuario = usuario;
